@@ -1,4 +1,5 @@
 from app.support.errors import DomainError
+from app.support.money import Money
 from abc import ABC,abstractmethod
 from app.domain.reporting import Report
 from app.support.types import select_records,record_row,merchant_rows
@@ -36,10 +37,35 @@ class MerchantSummaryReportBuilder(ReportBuilder):
         )
         return Report("Итоги по магазинам", currency, rows)
 
-
 class HighValueReportBuilder(ReportBuilder):
+
     def __init__(self, minimum):
-        raise NotImplementedError("ЛР6: реализуйте HighValueReportBuilder.__init__ по TASK.md")
+        if (
+            not isinstance(minimum, Money)
+            or minimum.amount <= 0
+        ):
+            raise DomainError("INVALID_CONFIG")
+
+        self._minimum = minimum
 
     def build(self, records, currency):
-        raise NotImplementedError("ЛР6: реализуйте HighValueReportBuilder.build по TASK.md")
+        if self._minimum.currency != currency:
+            raise DomainError("CURRENCY_MISMATCH")
+
+        approved = select_records(
+            records,
+            currency,
+            "APPROVED"
+        )
+
+        rows = tuple(
+            record_row(record)
+            for record in approved
+            if record.amount.amount >= self._minimum.amount
+        )
+
+        return Report(
+            "Крупные операции",
+            currency,
+            rows
+        )
